@@ -8,7 +8,7 @@ Stack: Solid 2.0 RC, TypeScript, Vite 8 MPA with three HTML entries, Tailwind CS
 
 ## Commands
 
-- Bun 1.4.4. `bun install` once. `bun.lock` is committed. `node_modules/` is required but disposable: `bun install --frozen-lockfile` restores it.
+- Bun 1.4.5. `bun install` once. `bun.lock` is committed. `node_modules/` is required but disposable: `bun install --frozen-lockfile` restores it.
 - `bun run dev` on port 5173, `bun run build`, `bun run build:static`, `bun run preview`, `bun run typecheck`, `bun run test`, `bun outdated`, `bunx wrangler deploy --dry-run`.
 - `bun run build:static` is `build` plus `bun run compress`, which writes lossless `.zst` (level 19) and `.gz` (level 9) siblings next to text files in `dist/` for hosts that serve files. Level 22 was measured byte-identical here. It skips formats that are already compressed (`.woff2`, `.png`) so fonts and sprites are never rewritten, and it verifies every output by decompressing it and comparing bytes. Never use it for the Cloudflare build, which compresses at the edge.
 - `bun run test` runs five assert-based self-checks with no test framework: `layout`, `perf`, `sprites`, `palette`, `behavior`. Run one with `bun tests/sprites.test.ts`. Never use `bun test`.
@@ -65,7 +65,7 @@ All fonts are self-hosted in `src/fonts/` with `font-display: swap`. Do not rein
 - Sprites live in `public/assets/fonts/font-<n>/ms-<color>/{letters,numbers,symbols}`. Colors vary per font. `tests/sprites.test.ts` compares support and unused lists against the files in both directions. Run it after any asset change. Accented and Roman-numeral sprites ship but are unused, matching the Python app. They stay in `UNUSED_SYMBOLS` and are never drawn.
 - Adding or renaming a perf phase means updating `perf.ts`, the Timing details table and bars, and `tests/perf.test.ts` together.
 - Icons are 11 Material Symbols ligatures in `src/lib/icons.tsx`, served from `src/fonts/icons.woff2`. To rebuild, temporarily add `material-icons@1.13.14`, prune the `rlig` tables to the wanted names, then subset with an explicit glyph list. No subset script is checked in. Verify each icon renders as one glyph.
-- Deploy is a Cloudflare Worker with static assets. `wrangler.jsonc` points at `dist`. `public/_headers` sets caching and security headers. Workers Builds ships Bun 1.2.15 by default, so set `BUN_VERSION=1.4.4`. Answer Cloudflare questions from the Cloudflare docs.
+- Deploy is a Cloudflare Worker with static assets. `wrangler.jsonc` points at `dist`. `public/_headers` sets caching and security headers. Workers Builds ships Bun 1.2.15 by default, so set `BUN_VERSION=1.4.5`. Answer Cloudflare questions from the Cloudflare docs.
 - `.tmp/`, `dist/`, and `.wrangler/` are disposable and gitignored. Remove with `Remove-Item -Recurse -Force .tmp,dist,.wrangler` and rebuild. Do not keep local venvs or font subset artifacts in the repo.
 
 ## Gotchas

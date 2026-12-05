@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Metal Slug text-to-PNG renderer in Solid 2 + Vite, client-side sprite canvas, M3 UI, profiler, and offline static build",
   "private": true,
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.4.5",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -35,9 +35,9 @@
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
-    "wrangler": "^4.170.0"
+    "wrangler": "^4.171.0"
   },
   "engines": {
-    "bun": ">=1.4.4"
+    "bun": ">=1.4.5"
   }
 }

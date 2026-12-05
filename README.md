@@ -29,7 +29,7 @@ Desktop shell: the Neutralino.js version for Windows, macOS, and Linux lives in 
 
 ## Setup
 
-Requires Bun 1.4.4 or newer.
+Requires Bun 1.4.5 or newer.
 
 ```
 bun install
@@ -57,7 +57,7 @@ Find your PC address with `ipconfig`, then open `http://[IP_ADDRESS]:5174/` on t
 
 ## Deploy to Cloudflare
 
-The site runs as a Worker with static assets. Connect the repo in Workers Builds and run `bun run build` then `bunx wrangler deploy`. Settings live in `wrangler.jsonc`. Caching and security headers live in `public/_headers`. Hashed bundles and fonts are cached forever, sprites and example images keep their stable names and are cached for 30 days. Set `BUN_VERSION=1.4.4` in build settings.
+The site runs as a Worker with static assets. Connect the repo in Workers Builds and run `bun run build` then `bunx wrangler deploy`. Settings live in `wrangler.jsonc`. Caching and security headers live in `public/_headers`. Hashed bundles and fonts are cached forever, sprites and example images keep their stable names and are cached for 30 days. Set `BUN_VERSION=1.4.5` in build settings.
 
 ## Other static hosts
 
