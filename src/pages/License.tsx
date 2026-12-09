@@ -50,6 +50,20 @@ export default function License(): JSX.Element {
                 <p class="mx-auto mt-2 text-body-l text-on-surface-variant">Licensed under GNU General Public License v3.</p>
             </header>
 
+            <section class="rise-in card mx-auto mb-4 max-w-2xl p-5 sm:p-6">
+                <div class="flex items-center gap-2">
+                    <Info size={18} />
+                    <h2 class="text-title-m">Fan project notice</h2>
+                    <span class="chip-static ml-auto">Not affiliated</span>
+                </div>
+                <p class="mt-3 text-body-m leading-relaxed text-on-surface-variant">
+                    I do not own any of the Metal Slug assets, nor is this project affiliated with or endorsed by SNK. This is simply a passion project made by a fan, for other fans who need to generate this text as much as I did! All rights to the original characters, fonts, and assets belong to SNK.
+                </p>
+                <p class="mt-3 text-body-s leading-relaxed text-on-surface-variant">
+                    Everything runs in your browser. There is no analytics, no cookies, and no upload, so the text you type never leaves your device. Theme, palette, font, color, and scale preferences are stored in localStorage on this device only.
+                </p>
+            </section>
+
             <Show when={licenseText()}>{(text) => <LicenseBody text={text()} />}</Show>
             <Show when={loadError()}>
                 <div class="error-box mx-auto max-w-2xl" role="alert">

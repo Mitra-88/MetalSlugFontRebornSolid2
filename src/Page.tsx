@@ -283,7 +283,7 @@ export function Page(props: { back?: boolean | undefined; actions?: JSX.Element 
                     </div>
                 </Show>
                 <p class="mt-3 text-center text-body-s text-on-surface-variant">
-                    Fan tool for the Metal Slug font sprites. Metal Slug is a trademark of SNK Corporation.
+                    Fan-made tool for the Metal Slug font sprites. Not affiliated with or endorsed by SNK. Metal Slug and its assets belong to SNK Corporation.
                 </p>
             </footer>
             <BottomNav />
