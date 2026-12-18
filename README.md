@@ -1,33 +1,14 @@
 # MetalSlugFontRebornSolid2
 
-Metal Slug text to PNG renderer in Solid 2 and Vite. Type text, pick one of five Metal Slug fonts, a color, and a scale, then download a PNG. Everything runs in the browser, no server.
+Metal Slug text to PNG. Type text, pick a font, color, and scale, then download a PNG. Runs entirely in the browser.
 
 Live site: https://metalslugfontrebornsolid2.mitra88dev.workers.dev
 
-## What it does
+Desktop shell: [MetalSlugFontRebornDesktop](https://github.com/Mitra-88/MetalSlugFontRebornDesktop)
 
-- Renders typed text live on a canvas from per-character sprite PNGs and downloads the result as a PNG. Characters the selected font cannot draw are skipped and listed; the rest still renders.
-- Built with Solid 2, TypeScript, Vite 8, Tailwind CSS 4, and a hand-rolled Material 3 system with six palettes and light and dark themes.
-- Sprite loading has timeouts and one automatic retry. If a sprite still fails, a retry button appears and the rest of the page keeps working.
-- A sampling profiler times each render in three phases: load, layout, and draw, with p50 and p95 stats. On desktop, the Timing details panel adds a bar per run and a table of the last five runs. On phones and tablets it stays hidden.
-- Character support lists are checked against the sprite files on every test run. Each color's palette dot is sampled from the first font that has that color, the same rule the Python app uses, so the color looks the same everywhere.
-- The layout adapts to desktop and mobile, with a bottom navigation bar under `sm` and safe-area padding.
+Built with Solid 2, TypeScript, Vite 8, Tailwind CSS 4, and Material 3.
 
-Desktop shell: the Neutralino.js version for Windows, macOS, and Linux lives in [MetalSlugFontRebornDesktop](https://github.com/Mitra-88/MetalSlugFontRebornDesktop).
-
-## Structure
-
-| What | Where | Notes |
-| --- | --- | --- |
-| Entry pages | `index.html`, `examples.html`, `supported.html`, `license.html` | Four MPA entries, built to `dist/` |
-| Core logic | `src/lib/` | Font data, rendering, profiler, palettes, icons |
-| Pages | `src/pages/` | Generator, Examples, Supported, License |
-| Shell | `src/Page.tsx` | App bar, footer with help, info, and commit icons, theme and palette menus, bottom nav |
-| Styles | `src/index.css` | Material 3 tokens via Tailwind v4 |
-| Assets | `public/assets/` | Fonts, examples, icons, `license.txt` |
-| Tests | `tests/` | Five TypeScript self-checks run with Bun |
-
-## Setup
+## Development
 
 Requires Bun 1.4.5 or newer.
 
@@ -38,38 +19,18 @@ bun run dev
 
 Runs on http://localhost:5173.
 
-## Build and preview
+## Build
 
 ```
 bun run build
 bun run preview
 ```
 
-The build writes static files to `dist/` with relative paths, so you can host `dist/` on GitHub Pages, Netlify, Cloudflare Workers, or any other static host.
+`dist/` uses relative paths and works on any static host. For precompressed `.zst` and `.gz` files on hosts like nginx or Caddy, run `bun run build:static`. Not needed on Cloudflare, which compresses at the edge.
 
-To test on a phone on the same Wi-Fi:
+## Deploy
 
-```
-bun run preview --host [IP_ADDRESS] --port 5174
-```
-
-Find your PC address with `ipconfig`, then open `http://[IP_ADDRESS]:5174/` on the phone.
-
-## Deploy to Cloudflare
-
-The site runs as a Worker with static assets. Connect the repo in Workers Builds and run `bun run build`, then `bunx wrangler deploy`. Settings live in `wrangler.jsonc`, and caching and security headers live in `public/_headers`. Hashed bundles and fonts are cached forever. Sprites and example images keep their stable names and are cached for 30 days. Set `BUN_VERSION=1.4.5` in the build settings.
-
-## Other static hosts
-
-Cloudflare negotiates zstd, brotli and gzip on its own, so nothing else is needed there. Hosts that only serve files need precompressed siblings:
-
-```
-bun run build:static
-```
-
-That writes a `.zst` and a `.gz` next to every HTML, JS, CSS, JSON, SVG, TXT, and manifest file: 12 of 12 here, 180 KB down to 59 KB with zstd. The server then picks zstd first and gzip second, using nginx with `zstd_static on;` plus `gzip_static on;`, or Caddy with `precompressed zstd gzip`. Do not run this for Cloudflare, which compresses at the edge.
-
-Both formats are lossless, and every file is decompressed and compared byte for byte after writing, so the browser receives the exact original bytes. Compression runs at the maximum useful level: gzip 9 and zstd 19 (level 22 produced byte-identical output on these files). Fonts (`.woff2`) and sprites (`.png`) are already compressed and are never rewritten; they are served as they are.
+Cloudflare Worker with static assets. Connect the repo in Workers Builds, run `bun run build`, then `bunx wrangler deploy`, and set `BUN_VERSION=1.4.5`. Config lives in `wrangler.jsonc` and `public/_headers`.
 
 ## Checks
 
@@ -78,7 +39,7 @@ bun run typecheck
 bun run test
 ```
 
-The gate is `typecheck` plus `test` plus `build`. Run them in that order before committing.
+Run `typecheck`, `test`, and `build` before committing.
 
 ## License
 
