@@ -6,12 +6,12 @@ Live site: https://metalslugfontrebornsolid2.mitra88dev.workers.dev
 
 ## What it does
 
-- Renders typed text live on a canvas from per-character sprite PNGs, then downloads the result as a PNG. Characters the selected font cannot draw are skipped and listed, the rest still renders.
-- Solid 2 with TypeScript, Vite 8, Tailwind CSS 4, and a hand-rolled Material 3 system with six palettes and light and dark themes.
-- Sprite loading has timeouts and one automatic retry. Load failures offer a retry button and do not block the rest of the page.
-- A sampling profiler times each render in three phases, load, layout, and draw, with p50 and p95 stats. On desktop, the Timing details panel also shows a short bar per run and a table of the last five runs. On phones and tablets it stays hidden.
-- Character support lists are machine-verified against the sprite files on every test run. The palette dot for each color is sampled once per color from the first font that has it, the same rule the Python app uses, so a color looks the same everywhere.
-- Adaptive layout for desktop and mobile, with a bottom navigation bar under `sm` and safe-area padding. No router, no server.
+- Renders typed text live on a canvas from per-character sprite PNGs and downloads the result as a PNG. Characters the selected font cannot draw are skipped and listed; the rest still renders.
+- Built with Solid 2, TypeScript, Vite 8, Tailwind CSS 4, and a hand-rolled Material 3 system with six palettes and light and dark themes.
+- Sprite loading has timeouts and one automatic retry. If a sprite still fails, a retry button appears and the rest of the page keeps working.
+- A sampling profiler times each render in three phases: load, layout, and draw, with p50 and p95 stats. On desktop, the Timing details panel adds a bar per run and a table of the last five runs. On phones and tablets it stays hidden.
+- Character support lists are checked against the sprite files on every test run. Each color's palette dot is sampled from the first font that has that color, the same rule the Python app uses, so the color looks the same everywhere.
+- The layout adapts to desktop and mobile, with a bottom navigation bar under `sm` and safe-area padding.
 
 Desktop shell: the Neutralino.js version for Windows, macOS, and Linux lives in [MetalSlugFontRebornDesktop](https://github.com/Mitra-88/MetalSlugFontRebornDesktop).
 
@@ -45,7 +45,7 @@ bun run build
 bun run preview
 ```
 
-The build writes static files to `dist/` with relative paths. You can drop `dist/` on GitHub Pages, Netlify, Cloudflare Workers, or any static host.
+The build writes static files to `dist/` with relative paths, so you can host `dist/` on GitHub Pages, Netlify, Cloudflare Workers, or any other static host.
 
 To test on a phone on the same Wi-Fi:
 
@@ -57,7 +57,7 @@ Find your PC address with `ipconfig`, then open `http://[IP_ADDRESS]:5174/` on t
 
 ## Deploy to Cloudflare
 
-The site runs as a Worker with static assets. Connect the repo in Workers Builds and run `bun run build` then `bunx wrangler deploy`. Settings live in `wrangler.jsonc`. Caching and security headers live in `public/_headers`. Hashed bundles and fonts are cached forever, sprites and example images keep their stable names and are cached for 30 days. Set `BUN_VERSION=1.4.5` in build settings.
+The site runs as a Worker with static assets. Connect the repo in Workers Builds and run `bun run build`, then `bunx wrangler deploy`. Settings live in `wrangler.jsonc`, and caching and security headers live in `public/_headers`. Hashed bundles and fonts are cached forever. Sprites and example images keep their stable names and are cached for 30 days. Set `BUN_VERSION=1.4.5` in the build settings.
 
 ## Other static hosts
 
@@ -67,9 +67,9 @@ Cloudflare negotiates zstd, brotli and gzip on its own, so nothing else is neede
 bun run build:static
 ```
 
-That writes a `.zst` and a `.gz` next to every HTML, JS, CSS, JSON, SVG, TXT and manifest file (12 of 12 here, 180 KB down to 59 KB with zstd). The server then picks zstd first and gzip second: nginx with `zstd_static on;` plus `gzip_static on;`, Caddy with `precompressed zstd gzip`. Do not run this for Cloudflare, which compresses at the edge already.
+That writes a `.zst` and a `.gz` next to every HTML, JS, CSS, JSON, SVG, TXT, and manifest file: 12 of 12 here, 180 KB down to 59 KB with zstd. The server then picks zstd first and gzip second, using nginx with `zstd_static on;` plus `gzip_static on;`, or Caddy with `precompressed zstd gzip`. Do not run this for Cloudflare, which compresses at the edge.
 
-Both formats are lossless and every file is decompressed and compared byte for byte after writing, so the browser receives the exact original bytes. Compression runs at the maximum useful level: gzip 9, zstd 19 (level 22 produced byte-identical output on these files). Fonts (`.woff2`) and sprites (`.png`) are already compressed and are never rewritten; they are served as they are.
+Both formats are lossless, and every file is decompressed and compared byte for byte after writing, so the browser receives the exact original bytes. Compression runs at the maximum useful level: gzip 9 and zstd 19 (level 22 produced byte-identical output on these files). Fonts (`.woff2`) and sprites (`.png`) are already compressed and are never rewritten; they are served as they are.
 
 ## Checks
 
