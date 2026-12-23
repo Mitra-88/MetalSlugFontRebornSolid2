@@ -15,6 +15,8 @@ assert.equal(getCharPath("1", "blue", "Z"), "./assets/fonts/font-1/ms-blue/lette
 assert.equal(getCharPath("2", "gold", "7"), "./assets/fonts/font-2/ms-gold/numbers/7.png");
 assert.equal(getCharPath("1", "blue", "!"), "./assets/fonts/font-1/ms-blue/symbols/Exclamation.png");
 assert.equal(getCharPath("1", "blue", "@"), null);
+assert.equal(getCharPath("5", "blue", "A"), null, "font 5 has no blue sprites");
+assert.equal(getCharPath("5", "orange", "A"), "./assets/fonts/font-5/ms-orange/letters/upper-case/A.png");
 assert.equal(getCharPath("1", "blue", " "), null);
 assert.equal(getCharPath("1", "blue", "é"), null);
 assert.equal(getCharPath("2", "blue", "é"), null);

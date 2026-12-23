@@ -33,8 +33,10 @@ function push(sample: PerfSample): void {
     ring.push(sample);
 }
 
-export function begin(meta: Partial<PerfSample> = {}): ActiveToken {
-    active = { start: now(), meta, phases: {} };
+export function begin(meta: Partial<PerfSample> = {}, loadTime = 0): ActiveToken {
+    const start = now();
+    const prefix = Number.isFinite(loadTime) ? Math.max(0, loadTime) : 0;
+    active = { start: start - prefix, meta, phases: prefix > 0 ? { load: start } : {} };
     return active;
 }
 

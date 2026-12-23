@@ -2,8 +2,8 @@ import { For, Show, createMemo, createSignal, flush, onSettled } from "solid-js"
 import type { JSX } from "@solidjs/web";
 import device from "current-device";
 import { Activity, AutoAwesome, Check, ChevronDown, Image, Info, TriangleAlert } from "../lib/icons.tsx";
-import { ColorDot, Page, PaletteMenu, ThemeToggle } from "../Page.tsx";
-import { FONT_SUPPORT, HARD_LIMIT, collectUnsupported } from "../lib/fonts.ts";
+import { ColorDot, Page, PaletteMenu, ThemeToggle, prefersReducedMotion } from "../Page.tsx";
+import { FONT_SUPPORT, HARD_LIMIT, collectUnsupported, getTextCharPaths } from "../lib/fonts.ts";
 import type { ColorName, FontId } from "../lib/fonts.ts";
 import {
     getMissingPaths,
@@ -163,6 +163,8 @@ export default function Generator(): JSX.Element {
     const isDesktop = (): boolean => device.desktop();
     const [loadingCount, setLoadingCount] = createSignal(0);
     const [skipped, setSkipped] = createSignal<string[]>([]);
+    const [renderedText, setRenderedText] = createSignal("");
+    const [downloadError, setDownloadError] = createSignal("");
 
     let canvas!: HTMLCanvasElement;
     let genId = 0;
@@ -182,6 +184,8 @@ export default function Generator(): JSX.Element {
         setSkipped([]);
         setImgMeta("");
         setSample(null);
+        setRenderedText("");
+        setDownloadError("");
         setStatus("error");
     };
 
@@ -200,10 +204,12 @@ export default function Generator(): JSX.Element {
         setImgMeta("");
         setSkipped([]);
         setSample(null);
+        setRenderedText("");
+        setDownloadError("");
         clearCanvas();
     }
 
-    async function generate(loadBefore = 0): Promise<void> {
+    async function generate(loadBefore = 0, cachedBefore: number | null = null): Promise<void> {
         const id = ++genId;
         const raw = text();
         if (!raw.trim()) {
@@ -215,24 +221,28 @@ export default function Generator(): JSX.Element {
         const processed = (f === "5" ? raw.toUpperCase() : raw).normalize("NFC");
         const started = performance.now();
         const visualKey = `${f}|${color()}|${scale()}`;
+        const usedPaths = getTextCharPaths(f, color(), processed);
+        const missing = getMissingPaths(f, color(), processed, usedPaths);
+        const cacheHits = cachedBefore ?? usedPaths.length - missing.length;
 
-        const missing = getMissingPaths(f, color(), processed);
         if (missing.length > 0) {
             if (id !== genId) return;
             setLoadingCount(missing.length);
             setStatus("loading");
             await Promise.all(missing.map((p) => loadImage(p)));
             if (id !== genId) return;
-            return generate(loadBefore + (performance.now() - started));
+            return generate(loadBefore + (performance.now() - started), cacheHits);
         }
 
-        const res = renderToCanvas(canvas, { font: f, color: color(), text: processed, scale: scale() });
+        const res = renderToCanvas(canvas, { font: f, color: color(), text: processed, scale: scale(), loadTime: loadBefore, cacheHits });
         if (id !== genId) return;
 
         if (res.error === "failed") {
             fail(`The character '${res.char}' failed to load, so it cannot be drawn. `, true, "failed");
         } else if (res.error === "empty") {
             fail("None of these characters can be drawn with this font. ", true, "empty");
+        } else if (res.error === "canvas") {
+            fail("This browser could not create a 2D canvas for the preview. ", false, "");
         } else if (res.error === "too-large") {
             fail(`Output ${res.width}×${res.height}px exceeds the absolute browser limit of ${HARD_LIMIT}px. Please reduce text length or scale.`, false, "too-large");
         } else {
@@ -240,15 +250,14 @@ export default function Generator(): JSX.Element {
             setImgMeta(`${res.width} × ${res.height} px`);
             setWarning(res.warning);
             setSkipped(collectUnsupported(f, processed));
+            setDownloadError("");
+            setRenderedText(raw);
             setStatus("success");
-            if (res.sample) {
-                res.sample.phases.load = loadBefore;
-                setSample({ ...res.sample, phases: { ...res.sample.phases } });
-            }
+            if (res.sample) setSample(res.sample);
             preloadIdle(f, color());
             if (visualKey !== lastVisualKey) {
                 lastVisualKey = visualKey;
-                if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                if (!prefersReducedMotion()) {
                     canvas.animate?.(
                         [{ opacity: 0.35, transform: "scale(0.985)" }, { opacity: 1, transform: "scale(1)" }],
                         { duration: 200, easing: "cubic-bezier(0.05, 0.7, 0.1, 1)" }
@@ -262,7 +271,9 @@ export default function Generator(): JSX.Element {
         if (composing) return;
         const value = (e.currentTarget as HTMLTextAreaElement).value;
         setText(value);
+        setDownloadError("");
         window.clearTimeout(debounceId);
+        genId++;
         if (!value.trim()) {
             resetToIdle();
             return;
@@ -320,26 +331,34 @@ export default function Generator(): JSX.Element {
     });
 
     function download(): void {
+        const source = renderedText();
+        if (!source || source !== text()) return;
         if (!canvas.width || !canvas.height) return;
+        const id = genId;
+        const slug = source
+            .trim()
+            .toLowerCase()
+            .replace(/\s+/g, "-")
+            .replace(/[^a-z0-9-]+/g, "")
+            .replace(/^-+|-+$/g, "")
+            .slice(0, 24);
+        const filename = `metal-slug-${slug || "text"}.png`;
         canvas.toBlob((blob) => {
+            if (id !== genId) return;
             if (!blob) {
-                fail("Download failed. The image might be too large for the browser to process. Try reducing the scale.", false, "");
+                setDownloadError("Download failed. The image might be too large for the browser to process. Try reducing the scale.");
                 return;
             }
+            setDownloadError("");
             const url = URL.createObjectURL(blob);
-            const slug = text()
-                .trim()
-                .toLowerCase()
-                .replace(/\s+/g, "-")
-                .replace(/[^a-z0-9-]+/g, "")
-                .replace(/^-+|-+$/g, "")
-                .slice(0, 24);
             const a = Object.assign(document.createElement("a"), {
                 href: url,
-                download: `metal-slug-${slug || "text"}.png`,
+                download: filename,
             });
+            document.body.appendChild(a);
             a.click();
-            URL.revokeObjectURL(url);
+            a.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
         }, "image/png");
     }
 
@@ -350,7 +369,7 @@ export default function Generator(): JSX.Element {
 
     const cacheHitPct = (): number => {
         const s = sample();
-        if (!s || !s.sprites) return 100;
+        if (!s || !s.sprites) return 0;
         return Math.round((s.cacheHits ?? 0) / Math.max(1, s.sprites) * 100);
     };
 
@@ -415,7 +434,7 @@ export default function Generator(): JSX.Element {
                     </div>
                 </section>
 
-                <section class="rise-in card p-5 sm:p-6" style={{ "animation-delay": "80ms" }}>
+                <section class="rise-in card p-5 sm:p-6 preview-delay">
                     <div class="flex items-center justify-between gap-3">
                         <h2 class="text-title-m">Preview</h2>
                         <span
@@ -544,20 +563,20 @@ export default function Generator(): JSX.Element {
                             <div class="flex flex-col gap-2 p-3">
                                 <For each={recentSamples()}>
                                     {(s, i) => {
-                                        const maxTotal = Math.max(0.01, ...recentSamples().map((r) => r.total));
-                                        const totalWidth = Math.min(100, (s.total / maxTotal) * 100);
-                                        const loadWidth = totalWidth > 0 ? ((s.phases.load ?? 0) / Math.max(0.01, s.total)) * totalWidth : 0;
-                                        const layoutWidth = totalWidth > 0 ? ((s.phases.layout ?? 0) / Math.max(0.01, s.total)) * totalWidth : 0;
-                                        const drawWidth = Math.max(0, totalWidth - loadWidth - layoutWidth);
+                                        const maxTotal = () => Math.max(0.01, ...recentSamples().map((r) => r.total));
+                                        const totalWidth = () => Math.min(100, (s.total / maxTotal()) * 100);
+                                        const loadWidth = () => (totalWidth() > 0 ? ((s.phases.load ?? 0) / Math.max(0.01, s.total)) * totalWidth() : 0);
+                                        const layoutWidth = () => (totalWidth() > 0 ? ((s.phases.layout ?? 0) / Math.max(0.01, s.total)) * totalWidth() : 0);
+                                        const drawWidth = () => Math.max(0, totalWidth() - loadWidth() - layoutWidth());
                                         return (
                                             <div class="flex items-center gap-3">
                                                 <span class="mono w-8 shrink-0 text-body-s text-on-surface-variant">
                                                     {Math.max(1, (perfStats()?.count ?? 0) - recentSamples().length + i() + 1)}
                                                 </span>
                                                 <div class="flex h-3 flex-1 overflow-hidden rounded-full bg-surface-container-high">
-                                                    <div class="h-full bg-primary" style={{ width: `${loadWidth.toFixed(1)}%` }} />
-                                                    <div class="h-full bg-tertiary" style={{ width: `${layoutWidth.toFixed(1)}%` }} />
-                                                    <div class="h-full bg-secondary" style={{ width: `${drawWidth.toFixed(1)}%` }} />
+                                                    <div class="h-full bg-primary" style={{ width: `${loadWidth().toFixed(1)}%` }} />
+                                                    <div class="h-full bg-tertiary" style={{ width: `${layoutWidth().toFixed(1)}%` }} />
+                                                    <div class="h-full bg-secondary" style={{ width: `${drawWidth().toFixed(1)}%` }} />
                                                 </div>
                                                 <span class="mono w-20 shrink-0 text-right text-body-s text-on-surface">{s.total.toFixed(2)} ms</span>
                                             </div>
@@ -610,10 +629,15 @@ export default function Generator(): JSX.Element {
                         </p>
                     </Show>
 
-                    <button type="button" class="btn btn-filled mt-4 w-full" onClick={download} disabled={status() !== "success"}>
+                    <button type="button" class="btn btn-filled mt-4 w-full" onClick={download} disabled={status() !== "success" || text() !== renderedText()}>
                         <AutoAwesome size={18} />
                         Download PNG
                     </button>
+                    <Show when={downloadError()}>
+                        <p class="mt-2 rounded-lg bg-error-container px-3 py-2 text-body-s text-on-error-container" role="alert">
+                            {downloadError()}
+                        </p>
+                    </Show>
                 </section>
             </div>
         </Page>

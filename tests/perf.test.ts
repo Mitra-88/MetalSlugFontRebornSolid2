@@ -79,6 +79,17 @@ assert.equal(perf.stats(), null);
 assert.equal(perf.last(), null);
 assert.equal(perf.summary(null), null);
 
+const loadToken = perf.begin({}, 7);
+clock.t += 2;
+perf.mark(loadToken, "layout");
+clock.t += 3;
+const loadedSample = perf.end(loadToken);
+assert.ok(loadedSample !== null);
+assert.equal(loadedSample!.total, 12);
+assert.deepEqual(loadedSample!.phases, { load: 7, layout: 2, draw: 3 });
+assert.equal(perf.stats()!.p95, 12);
+perf.reset();
+
 globalThis.performance.now = originalNow;
 
 const sprite: SpriteEntry = { drawable: "sprite" as unknown as HTMLCanvasElement as never, w: 10, h: 20 };

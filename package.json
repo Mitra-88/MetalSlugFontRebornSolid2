@@ -7,11 +7,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && bun scripts/verify-dist.ts",
     "build:static": "bun run build && bun run compress",
     "compress": "bun scripts/precompress.ts",
     "preview": "vite preview",
-    "test": "bun tests/layout.test.ts && bun tests/perf.test.ts && bun tests/sprites.test.ts && bun tests/palette.test.ts && bun tests/behavior.test.ts",
+    "test": "bun tests/layout.test.ts && bun tests/perf.test.ts && bun tests/sprites.test.ts && bun tests/palette.test.ts && bun tests/behavior.test.ts && bun tests/security.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "repository": {
@@ -35,7 +35,7 @@
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
-    "wrangler": "^4.176.2"
+    "wrangler": "^4.177.0"
   },
   "engines": {
     "bun": ">=1.4.5"

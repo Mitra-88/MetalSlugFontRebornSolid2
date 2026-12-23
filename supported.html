@@ -5,6 +5,74 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>MetalSlugFontReborn Characters</title>
     <meta name="theme-color" content="#17120c">
+    <meta name="referrer" content="no-referrer">
+    <style>
+        #boot-loader {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+            overflow: auto;
+            background: var(--m3-surface, #fff8f2);
+            color: var(--m3-on-surface, #221a11);
+            font: 500 15px/1.5 "Roboto Flex", "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif;
+            text-align: center;
+        }
+        #boot-loader .boot-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+            max-width: 340px;
+        }
+        #boot-loader .boot-spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #d6b896;
+            border: 4px solid color-mix(in srgb, var(--m3-primary, #964e00) 24%, transparent);
+            border-top-color: var(--m3-primary, #964e00);
+            border-radius: 50%;
+            animation: boot-spin 0.9s linear infinite;
+        }
+        #boot-loader .boot-title {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 700;
+        }
+        #boot-loader .boot-text {
+            margin: 0;
+            font-weight: 400;
+            opacity: 0.78;
+        }
+        [data-theme="dark"] #boot-loader {
+            background: var(--m3-surface, #17120c);
+            color: var(--m3-on-surface, #ebe0d4);
+        }
+        .boot-noscript {
+            position: fixed;
+            inset: 0;
+            z-index: 200;
+            display: grid;
+            place-items: center;
+            margin: 0;
+            padding: 24px;
+            background: #ffdad5;
+            color: #3a0804;
+            font: 500 15px/1.5 system-ui, sans-serif;
+            text-align: center;
+        }
+        @keyframes boot-spin {
+            to { transform: rotate(360deg); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #boot-loader .boot-spinner { animation-duration: 2.4s; }
+        }
+        @media (forced-colors: active) {
+            #boot-loader .boot-spinner { border-color: CanvasText; }
+        }
+    </style>
     <script>
         let storedTheme = null;
         let storedPalette = null;
@@ -12,25 +80,40 @@
             storedTheme = localStorage.getItem("msfb-theme");
             storedPalette = localStorage.getItem("msfb-palette");
         } catch {}
-        const theme = storedTheme ?? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        let prefersLight = false;
+        try {
+            prefersLight = typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: light)").matches;
+        } catch {}
+        const theme = storedTheme === "light" || storedTheme === "dark" ? storedTheme : (prefersLight ? "light" : "dark");
         document.documentElement.dataset.theme = theme;
-        const palette = storedPalette ?? "amber";
+        const palette = ["amber", "verdant", "azure", "violet", "rose", "teal"].includes(storedPalette) ? storedPalette : "amber";
         if (palette !== "amber") document.documentElement.dataset.palette = palette;
         const tints = { amber: ["#fff8f2", "#17120c"], verdant: ["#f8faf0", "#11140c"], azure: ["#f9f9ff", "#111318"], violet: ["#fef7ff", "#141218"], rose: ["#fff2f3", "#170c0d"], teal: ["#f2ffff", "#0c1717"] };
-        document.querySelector('meta[name="theme-color"]').content = (tints[palette] ?? tints.amber)[theme === "light" ? 0 : 1];
+        const themeMeta = document.querySelector('meta[name="theme-color"]');
+        if (themeMeta) themeMeta.content = (tints[palette] ?? tints.amber)[theme === "light" ? 0 : 1];
     </script>
     <meta name="description" content="A tool for creating images with the Metal Slug font.">
     <meta name="keywords" content="Metal Slug, Metal Slug Font, Metal Slug Font Reborn">
     <meta name="author" content="Mitra88, AmbitiousFlowDev">
     <meta property="og:title" content="MetalSlugFontReborn">
     <meta property="og:description" content="A tool for creating images with the Metal Slug font.">
-    <meta property="og:image" content="https://metalslugfontrebornsolid2.mitra88dev.workers.dev/assets/icons/logo.png">
-    <meta property="og:url" content="https://metalslugfontrebornsolid2.mitra88dev.workers.dev/supported">
+    <meta property="og:image" content="https://metalslugfontrebornsolid2.mitradev.workers.dev/assets/icons/logo.png">
+    <meta property="og:url" content="https://metalslugfontrebornsolid2.mitradev.workers.dev/supported">
     <link rel="icon" href="./assets/icons/favicon.ico" type="image/x-icon">
     <link rel="manifest" href="./manifest.json">
     <script type="module" src="/src/supported.tsx"></script>
 </head>
 <body>
+    <div id="boot-loader" role="status" aria-live="polite">
+        <div class="boot-card">
+            <div class="boot-spinner" aria-hidden="true"></div>
+            <p class="boot-title">Loading Metal Slug Font Reborn</p>
+            <p class="boot-text">Fetching the app. First visit may take a moment on a slow connection.</p>
+        </div>
+    </div>
+    <noscript>
+        <div class="boot-noscript">This tool runs entirely in your browser and requires JavaScript.</div>
+    </noscript>
     <div id="root"></div>
 </body>
 </html>

@@ -40,7 +40,7 @@ const FONT_ORDER: FontId[] = ["1", "2", "3", "4", "5"] as FontId[];
 
 export function paletteFor(font: FontId, color: ColorName, max = 6): Promise<RGB[]> {
     void font;
-    const key = color;
+    const key = `${color}|${max}`;
     const cached = paletteCache.get(key);
     if (cached) return Promise.resolve(cached);
     const inFlight = pendingPalettes.get(key);

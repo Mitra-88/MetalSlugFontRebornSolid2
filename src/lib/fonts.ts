@@ -142,45 +142,83 @@ export const FONT_SUPPORT: Record<FontId, FontSupport> = {
     }
 };
 
-export function isCharSupported(fontId: FontId, char: string): boolean {
+const pathTables = new Map<string, Map<string, string>>();
+const supportedSets = new Map<FontId, Set<string>>();
+
+function supportedChars(fontId: FontId): Set<string> {
+    let set = supportedSets.get(fontId);
+    if (set) return set;
     const support = FONT_SUPPORT[fontId];
-    if (char >= "a" && char <= "z") return support.lowerCase;
-    if (char >= "A" && char <= "Z") return support.upperCase;
-    if (char >= "0" && char <= "9") return support.numbers.includes(parseInt(char, 10));
-    return support.symbols.includes(char);
+    set = new Set<string>();
+    if (support.lowerCase) for (let i = 97; i <= 122; i++) set.add(String.fromCharCode(i));
+    if (support.upperCase) for (let i = 65; i <= 90; i++) set.add(String.fromCharCode(i));
+    for (const n of support.numbers) set.add(String(n));
+    for (const s of support.symbols) set.add(s);
+    supportedSets.set(fontId, set);
+    return set;
+}
+
+function pathTable(font: FontId, color: ColorName): Map<string, string> | null {
+    const key = `${font}|${color}`;
+    const cached = pathTables.get(key);
+    if (cached) return cached;
+    const support = FONT_SUPPORT[font];
+    if (!support || !support.colors.includes(color)) return null;
+    const base = `./assets/fonts/font-${font}/ms-${color}`;
+    const table = new Map<string, string>();
+    if (support.lowerCase) {
+        for (let i = 97; i <= 122; i++) {
+            const c = String.fromCharCode(i);
+            table.set(c, `${base}/letters/lower-case/${c}.png`);
+        }
+    }
+    if (support.upperCase) {
+        for (let i = 65; i <= 90; i++) {
+            const c = String.fromCharCode(i);
+            table.set(c, `${base}/letters/upper-case/${c}.png`);
+        }
+    }
+    for (const n of support.numbers) table.set(String(n), `${base}/numbers/${n}.png`);
+    for (const symbol of support.symbols) {
+        const name = SPECIAL_CHARACTERS[symbol];
+        if (name) table.set(symbol, `${base}/symbols/${name}.png`);
+    }
+    pathTables.set(key, table);
+    return table;
+}
+
+export function isCharSupported(fontId: FontId, char: string): boolean {
+    return supportedChars(fontId).has(char);
 }
 
 export function getCharPath(font: FontId, color: ColorName, char: string): string | null {
-    if (!isCharSupported(font, char)) return null;
-    const base = `./assets/fonts/font-${font}/ms-${color}`;
-    if (char >= "a" && char <= "z") return `${base}/letters/lower-case/${char}.png`;
-    if (char >= "A" && char <= "Z") return `${base}/letters/upper-case/${char}.png`;
-    if (char >= "0" && char <= "9") return `${base}/numbers/${char}.png`;
-    const name = SPECIAL_CHARACTERS[char];
-    return name ? `${base}/symbols/${name}.png` : null;
+    return pathTable(font, color)?.get(char) ?? null;
 }
 
 export function collectUnsupported(fontId: FontId, text: string): string[] {
+    const support = supportedChars(fontId);
     const skipped: string[] = [];
     for (const line of text.split("\n")) {
-        for (const c of [...line]) {
-            if (/\s/.test(c)) continue;
-            if (!isCharSupported(fontId, c) && !skipped.includes(c)) skipped.push(c);
+        for (const c of line) {
+            if (c === " " || /\s/.test(c)) continue;
+            if (!support.has(c) && !skipped.includes(c)) skipped.push(c);
         }
     }
     return skipped;
 }
 
 export function getTextCharPaths(fontId: FontId, color: ColorName, text: string): string[] {
-    const paths: string[] = [];
+    const table = pathTable(fontId, color);
+    if (!table) return [];
+    const paths = new Set<string>();
     for (const line of text.split("\n")) {
-        for (const c of [...line]) {
-            if (/\s/.test(c)) continue;
-            const path = getCharPath(fontId, color, c);
-            if (path) paths.push(path);
+        for (const c of line) {
+            if (c === " " || /\s/.test(c)) continue;
+            const path = table.get(c);
+            if (path) paths.add(path);
         }
     }
-    return [...new Set(paths)];
+    return [...paths];
 }
 
 export function getAssetsToPreload(fontId: FontId, color: ColorName): string[] {

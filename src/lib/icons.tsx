@@ -9,7 +9,7 @@ export interface IconProps {
 function MuiIcon(props: IconProps & { paths: string[] }): JSX.Element {
   const size = props.size ?? 24;
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class={props.class} style={{ "vertical-align": "middle", "flex-shrink": 0 }}>
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class={["icon-svg", props.class]}>
       <For each={props.paths}>{(d) => <path d={d} />}</For>
     </svg>
   );

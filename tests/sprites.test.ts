@@ -87,7 +87,9 @@ for (const fontKey of Object.keys(FONT_SUPPORT)) {
         for (const file of lower) if (!support.lowerCase) problems.push(`${label}: lowercase sprite ${file}.png exists but lowercase is not declared`);
         for (const file of upper) if (!support.upperCase) problems.push(`${label}: uppercase sprite ${file}.png exists but uppercase is not declared`);
         for (const file of numbers) {
-            if (!support.numbers.includes(parseInt(file, 10))) problems.push(`${label}: number sprite ${file}.png exists but is not declared`);
+            if (!/^\d+$/.test(file) || String(parseInt(file, 10)) !== file || !support.numbers.includes(Number(file))) {
+                problems.push(`${label}: number sprite ${file}.png exists but is not declared`);
+            }
         }
 
         report.push(`${label}: ${lower.size} lower, ${upper.size} upper, ${numbers.size} numbers, ${symbols.size} symbols`);

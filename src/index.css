@@ -80,6 +80,7 @@
 }
 
 :root {
+    color-scheme: light;
     --m3-primary: #964e00;
     --m3-on-primary: #ffffff;
     --m3-primary-container: #ffdcc2;
@@ -114,6 +115,7 @@
 }
 
 [data-theme="dark"] {
+    color-scheme: dark;
     --m3-primary: #ffb86f;
     --m3-on-primary: #4f2800;
     --m3-primary-container: #6e3a00;
@@ -825,6 +827,15 @@ body {
     }
 }
 
+@media (forced-colors: active) {
+    .chip-gradient {
+        background-image: none;
+        color: CanvasText;
+        -webkit-text-fill-color: CanvasText;
+        animation: none;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .chip-gradient {
         animation: none;
@@ -962,6 +973,11 @@ body {
     image-rendering: pixelated;
 }
 
+.icon-svg {
+    vertical-align: middle;
+    flex-shrink: 0;
+}
+
 .m3-progress {
     width: 48px;
     height: 48px;
@@ -987,6 +1003,10 @@ body {
 
 .rise-in {
     animation: rise-in 550ms var(--ease-emphasized-decel) both;
+}
+
+.rise-in.preview-delay {
+    animation-delay: 80ms;
 }
 
 .state-chip {
@@ -1026,9 +1046,12 @@ body {
     position: sticky;
     top: 0;
     z-index: 40;
+    padding-top: env(safe-area-inset-top);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
     background: color-mix(in srgb, var(--m3-surface) 86%, transparent);
-    backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
 }
 
 .footer-link {
@@ -1063,10 +1086,10 @@ body {
     align-items: stretch;
     justify-content: space-around;
     gap: 4px;
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    padding: 6px max(8px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
     background: color-mix(in srgb, var(--m3-surface-container) 92%, transparent);
-    backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
     border-top: 1px solid var(--m3-outline-variant);
 }
 
@@ -1128,6 +1151,11 @@ body {
     .m3-seg-btn {
         min-height: 48px;
     }
+    .footer-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 48px;
+    }
 }
 
 .error-box a {
@@ -1172,6 +1200,7 @@ body {
     *,
     *::before,
     *::after {
+        animation-delay: 0s !important;
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;

@@ -37,8 +37,58 @@ function applyThemeColorMeta(theme: string): void {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", tint ?? "");
 }
 
+type ThemeName = "light" | "dark";
+type PaletteId = (typeof PALETTES)[number]["id"];
+const THEME_KEY = "msfb-theme";
+const PALETTE_KEY = "msfb-palette";
+
+function mediaMatches(query: string): boolean {
+    try {
+        return typeof window.matchMedia === "function" && window.matchMedia(query).matches;
+    } catch {
+        return false;
+    }
+}
+
+export function prefersReducedMotion(): boolean {
+    return mediaMatches("(prefers-reduced-motion: reduce)");
+}
+
+function readStoredTheme(): ThemeName | null {
+    try {
+        const value = localStorage.getItem(THEME_KEY);
+        return value === "light" || value === "dark" ? value : null;
+    } catch {
+        return null;
+    }
+}
+
+function resolveTheme(): ThemeName {
+    return readStoredTheme() ?? (mediaMatches("(prefers-color-scheme: light)") ? "light" : "dark");
+}
+
+function readStoredPalette(): PaletteId {
+    try {
+        const value = localStorage.getItem(PALETTE_KEY);
+        return PALETTES.some((p) => p.id === value) ? (value as PaletteId) : "amber";
+    } catch {
+        return "amber";
+    }
+}
+
+function applyThemeDocument(theme: ThemeName): void {
+    document.documentElement.dataset.theme = theme;
+    applyThemeColorMeta(theme);
+}
+
+function applyPaletteDocument(id: PaletteId): void {
+    if (id === "amber") delete document.documentElement.dataset.palette;
+    else document.documentElement.dataset.palette = id;
+    applyThemeColorMeta(document.documentElement.dataset.theme === "light" ? "light" : "dark");
+}
+
 function withThemeTransition(apply: () => void): void {
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduced = prefersReducedMotion();
     const doc = document as Document & {
         startViewTransition?: (callback: () => void) => { ready: Promise<unknown>; finished: Promise<unknown>; updateCallbackDone: Promise<unknown> };
     };
@@ -85,16 +135,22 @@ export function ColorDot(props: { font: FontId; color: ColorName; size?: number 
 }
 
 export function ThemeToggle(): JSX.Element {
-    const [theme, setTheme] = createSignal<"light" | "dark">(
+    const [theme, setTheme] = createSignal<ThemeName>(
         document.documentElement.dataset.theme === "light" ? "light" : "dark"
     );
+
+    const sync = (): void => {
+        const next = resolveTheme();
+        applyThemeDocument(next);
+        setTheme(next);
+    };
 
     const toggle = (): void => {
         const next = theme() === "dark" ? "light" : "dark";
         withThemeTransition(() => {
             document.documentElement.dataset.theme = next;
             try {
-                localStorage.setItem("msfb-theme", next);
+                localStorage.setItem(THEME_KEY, next);
             } catch {}
             applyThemeColorMeta(next);
         });
@@ -102,20 +158,40 @@ export function ThemeToggle(): JSX.Element {
     };
 
     onSettled(() => {
-        const scheme = window.matchMedia("(prefers-color-scheme: light)");
+        sync();
         const onChange = (e: MediaQueryListEvent): void => {
-            try {
-                if (localStorage.getItem("msfb-theme")) return;
-            } catch {
-                return;
-            }
-            const next = e.matches ? "light" : "dark";
-            document.documentElement.dataset.theme = next;
-            applyThemeColorMeta(next);
+            if (readStoredTheme() !== null) return;
+            const next: ThemeName = e.matches ? "light" : "dark";
+            applyThemeDocument(next);
             setTheme(next);
         };
-        scheme.addEventListener("change", onChange);
-        return () => scheme.removeEventListener("change", onChange);
+        const onStorage = (e: StorageEvent): void => {
+            if (e.key === null || e.key === THEME_KEY) sync();
+        };
+        const onPageShow = (e: PageTransitionEvent): void => {
+            if (e.persisted) sync();
+        };
+        window.addEventListener("storage", onStorage);
+        window.addEventListener("pageshow", onPageShow);
+        let scheme: MediaQueryList | null = null;
+        try {
+            scheme = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: light)") : null;
+        } catch {
+            scheme = null;
+        }
+        const media = scheme;
+        if (media) {
+            if (typeof media.addEventListener === "function") media.addEventListener("change", onChange);
+            else if (typeof media.addListener === "function") media.addListener(onChange);
+        }
+        return () => {
+            window.removeEventListener("storage", onStorage);
+            window.removeEventListener("pageshow", onPageShow);
+            if (media) {
+                if (typeof media.removeEventListener === "function") media.removeEventListener("change", onChange);
+                else if (typeof media.removeListener === "function") media.removeListener(onChange);
+            }
+        };
     });
 
     return (
@@ -130,33 +206,73 @@ export function ThemeToggle(): JSX.Element {
 export function PaletteMenu(): JSX.Element {
     const [open, setOpen] = createSignal(false);
     let toggleBtn!: HTMLButtonElement;
-    const stored = document.documentElement.dataset.palette ?? "amber";
-    const [current, setCurrent] = createSignal(PALETTES.some((p) => p.id === stored) ? stored : "amber");
+    let root!: HTMLDivElement;
+    const initial = document.documentElement.dataset.palette;
+    const [current, setCurrent] = createSignal<PaletteId>(PALETTES.some((p) => p.id === initial) ? (initial as PaletteId) : "amber");
 
-    const pick = (id: string): void => {
+    const sync = (): void => {
+        const next = readStoredPalette();
+        applyPaletteDocument(next);
+        setCurrent(next);
+    };
+
+    const pick = (id: PaletteId): void => {
         withThemeTransition(() => {
-            if (id === "amber") delete document.documentElement.dataset.palette;
-            else document.documentElement.dataset.palette = id;
+            applyPaletteDocument(id);
             try {
-                localStorage.setItem("msfb-palette", id);
+                localStorage.setItem(PALETTE_KEY, id);
             } catch {}
-            applyThemeColorMeta(document.documentElement.dataset.theme ?? "dark");
         });
         setCurrent(id);
         setOpen(false);
     };
 
+    createEffect(
+        () => open(),
+        (isOpen) => {
+            if (!isOpen) return;
+            const onPointerDown = (e: PointerEvent): void => {
+                if (!root.contains(e.target as Node)) setOpen(false);
+            };
+            const onKeyDown = (e: KeyboardEvent): void => {
+                if (e.key !== "Escape") return;
+                setOpen(false);
+                toggleBtn.focus();
+            };
+            document.addEventListener("pointerdown", onPointerDown, true);
+            document.addEventListener("keydown", onKeyDown);
+            return () => {
+                document.removeEventListener("pointerdown", onPointerDown, true);
+                document.removeEventListener("keydown", onKeyDown);
+            };
+        },
+    );
+
+    onSettled(() => {
+        sync();
+        const onStorage = (e: StorageEvent): void => {
+            if (e.key === null || e.key === PALETTE_KEY) sync();
+        };
+        const onPageShow = (e: PageTransitionEvent): void => {
+            if (e.persisted) sync();
+        };
+        window.addEventListener("storage", onStorage);
+        window.addEventListener("pageshow", onPageShow);
+        return () => {
+            window.removeEventListener("storage", onStorage);
+            window.removeEventListener("pageshow", onPageShow);
+        };
+    });
+
     return (
-        <div class="relative">
-            <Show when={open()}>
-                <div class="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-            </Show>
+        <div class="relative" ref={root}>
             <button
                 ref={toggleBtn}
                 type="button"
                 class="icon-btn relative z-50"
                 onClick={() => setOpen(!open())}
                 aria-label="Choose color scheme"
+                aria-haspopup="menu"
                 aria-expanded={open() ? "true" : "false"}
             >
                 <Palette size={20} />
@@ -165,12 +281,6 @@ export function PaletteMenu(): JSX.Element {
                 <div
                     class="menu-in absolute right-0 top-12 z-50 w-48 origin-top-right rounded-xl bg-surface-container p-2 shadow-e2"
                     role="menu"
-                    onKeyDown={(e) => {
-                        if (e.key === "Escape") {
-                            setOpen(false);
-                            toggleBtn.focus();
-                        }
-                    }}
                 >
                     <For each={PALETTES}>
                         {(p) => (
@@ -195,15 +305,24 @@ export function PaletteMenu(): JSX.Element {
     );
 }
 
+export function navPage(pathname: string): string {
+    let path = pathname;
+    try {
+        path = decodeURIComponent(path);
+    } catch {}
+    const trimmed = path.replace(/\/+$/, "");
+    const segment = trimmed.split("/").pop()?.replace(/\.html$/i, "") ?? "";
+    return segment === "" || segment === "index" ? "index" : segment;
+}
+
 export function BottomNav(): JSX.Element {
-    const path = window.location.pathname;
+    const page = navPage(window.location.pathname);
     const items = [
         { href: "./index.html", label: "Generator", key: "index" },
         { href: "./examples.html", label: "Examples", key: "examples" },
         { href: "./supported.html", label: "Supported", key: "supported" },
     ];
-    const isActive = (key: string): boolean =>
-        key === "index" ? path.endsWith("/") || path.endsWith("index.html") : path.endsWith(`${key}.html`);
+    const isActive = (key: string): boolean => key === page;
     return (
         <nav class="m3-nav-bar" aria-label="Primary">
             <For each={items}>
@@ -230,8 +349,8 @@ export function AppBar(props: { back?: boolean | undefined; actions?: JSX.Elemen
                         <ArrowLeft size={20} />
                     </a>
                 </Show>
-                <a href="./index.html" class="min-w-0 truncate text-title-l no-underline outline-offset-4" style={{ color: "var(--m3-on-surface)" }}>
-                    Metal Slug Font <span style={{ color: "var(--m3-primary)" }}>Reborn</span>
+                <a href="./index.html" class="min-w-0 truncate text-title-l text-on-surface no-underline outline-offset-4">
+                    Metal Slug Font <span class="text-primary">Reborn</span>
                 </a>
                 <div class="ml-auto flex shrink-0 items-center gap-1">{props.actions}</div>
             </div>
@@ -284,6 +403,10 @@ export function Page(props: { back?: boolean | undefined; actions?: JSX.Element 
                 </Show>
                 <p class="mt-3 text-center text-body-s text-on-surface-variant">
                     Fan-made tool for the Metal Slug font sprites. Not affiliated with or endorsed by SNK. Metal Slug and its assets belong to SNK Corporation.
+                </p>
+                <p class="mt-2 text-center text-body-s text-on-surface-variant">
+                    No cookies, no analytics, no uploads. Everything runs in your browser.{" "}
+                    <a href="./license.html#privacy" class="font-medium underline underline-offset-2">Privacy details</a>
                 </p>
             </footer>
             <BottomNav />

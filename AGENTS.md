@@ -4,14 +4,14 @@
 
 A client-side tool that renders text as PNGs from per-character Metal Slug sprite PNGs. Five font variants, a color, a scale, a canvas preview with a sampling profiler, an examples gallery, and a character support table.
 
-Stack: Solid 2.0 RC, TypeScript, Vite 8 MPA with three HTML entries, Tailwind CSS 4 with a hand-rolled Material 3 system. No router, no SSR, no server. `bun run build` emits static files with relative paths for any host or the sibling Neutralino desktop repo.
+Stack: Solid 2.0 RC, TypeScript, Vite 8 MPA with four HTML entries, Tailwind CSS 4 with a hand-rolled Material 3 system. No router, no SSR, no server. `bun run build` emits static files with relative paths for any host or the sibling Neutralino desktop repo.
 
 ## Commands
 
 - Bun 1.4.5. `bun install` once. `bun.lock` is committed. `node_modules/` is required but disposable: `bun install --frozen-lockfile` restores it.
 - `bun run dev` on port 5173, `bun run build`, `bun run build:static`, `bun run preview`, `bun run typecheck`, `bun run test`, `bun outdated`, `bunx wrangler deploy --dry-run`.
 - `bun run build:static` is `build` plus `bun run compress`, which writes lossless `.zst` (level 19) and `.gz` (level 9) siblings next to text files in `dist/` for hosts that serve files. Level 22 was measured byte-identical here. It skips formats that are already compressed (`.woff2`, `.png`) so fonts and sprites are never rewritten, and it verifies every output by decompressing it and comparing bytes. Never use it for the Cloudflare build, which compresses at the edge.
-- `bun run test` runs five assert-based self-checks with no test framework: `layout`, `perf`, `sprites`, `palette`, `behavior`. Run one with `bun tests/sprites.test.ts`. Never use `bun test`.
+- `bun run test` runs six assert-based self-checks with no test framework: `layout`, `perf`, `sprites`, `palette`, `behavior`, `security`. Run one with `bun tests/sprites.test.ts`. Never use `bun test`.
 - Gate is `typecheck` plus `test` plus `build`. Run in that order before committing.
 - TypeScript 7 is the compiler behind `tsc`. `@types/node` stays because `vite.config.ts` and the tests use `node:` builtins. `tsconfig.json` is strict and covers `src`, `tests`, and `vite.config.ts`.
 
@@ -65,8 +65,12 @@ All fonts are self-hosted in `src/fonts/` with `font-display: swap`. Do not rein
 - Sprites live in `public/assets/fonts/font-<n>/ms-<color>/{letters,numbers,symbols}`. Colors vary per font. `tests/sprites.test.ts` compares support and unused lists against the files in both directions. Run it after any asset change. Accented and Roman-numeral sprites ship but are unused, matching the Python app. They stay in `UNUSED_SYMBOLS` and are never drawn.
 - Adding or renaming a perf phase means updating `perf.ts`, the Timing details table and bars, and `tests/perf.test.ts` together.
 - Icons are 11 Material Symbols ligatures in `src/lib/icons.tsx`, served from `src/fonts/icons.woff2`. To rebuild, temporarily add `material-icons@1.13.14`, prune the `rlig` tables to the wanted names, then subset with an explicit glyph list. No subset script is checked in. Verify each icon renders as one glyph.
-- Deploy is a Cloudflare Worker with static assets. `wrangler.jsonc` points at `dist`. `public/_headers` sets caching and security headers. Workers Builds ships Bun 1.2.15 by default, so set `BUN_VERSION=1.4.5`. Answer Cloudflare questions from the Cloudflare docs.
+- Deploy is a Cloudflare Worker with static assets. `wrangler.jsonc` points at `dist`. `public/_headers` sets caching and security headers. Workers Builds reads `packageManager` (`bun@1.4.5`) from `package.json`; its default Bun image is 1.4.4. Answer Cloudflare questions from the Cloudflare docs.
 - `.tmp/`, `dist/`, and `.wrangler/` are disposable and gitignored. Remove with `Remove-Item -Recurse -Force .tmp,dist,.wrangler` and rebuild. Do not keep local venvs or font subset artifacts in the repo.
+
+## Security and delivery
+
+`src/worker.ts` is the Worker entry: it 301s non-loopback `http:` requests to `https:`, strips the HTTP-only port, and otherwise delegates to `env.ASSETS.fetch`. Loopback hosts stay on HTTP so `wrangler dev` works without TLS. `wrangler.jsonc` sets `assets.binding` to `ASSETS` and `assets.run_worker_first` to `true`, so every request reaches the Worker; no Worker code exists beyond the redirect and asset pass-through. On Workers Free, every Worker-first request counts toward the daily limit and returns 429 past it; a custom domain with Always Use HTTPS avoids that. `public/_headers` carries the CSP, Permissions-Policy, CORP, HSTS, and cache rules. The CSP allows the inline theme-boot script by SHA-256 hash; update the hash in `_headers` whenever that script changes and run `bun tests/security.test.ts`.
 
 ## Gotchas
 

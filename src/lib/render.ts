@@ -37,6 +37,7 @@ export interface ComputedLayout {
 
 const imgCache = new Map<string, SpriteEntry>();
 const failedLoads = new Set<string>();
+const pendingLoads = new Map<string, Promise<SpriteEntry | null>>();
 const layoutMemo = new Map<string, ComputedLayout>();
 const LAYOUT_MEMO_CAP = 48;
 
@@ -56,9 +57,14 @@ function getImage(path: string): SpriteEntry | null {
 }
 
 export function loadImage(path: string, retries = 1): Promise<SpriteEntry | null> {
-    if (imgCache.has(path)) return Promise.resolve(imgCache.get(path)!);
+    const cached = imgCache.get(path);
+    if (cached) return Promise.resolve(cached);
     if (failedLoads.has(path)) return Promise.resolve(null);
-    return new Promise((resolve) => {
+    if (retries === 1) {
+        const pending = pendingLoads.get(path);
+        if (pending) return pending;
+    }
+    const request = new Promise<SpriteEntry | null>((resolve) => {
         const img = new Image();
         let settled = false;
         const timer = setTimeout(() => settle(false), LOAD_TIMEOUT);
@@ -84,6 +90,13 @@ export function loadImage(path: string, retries = 1): Promise<SpriteEntry | null
         img.onerror = () => settle(false);
         img.src = path;
     });
+    if (retries === 1) {
+        pendingLoads.set(path, request);
+        request.then(() => {
+            if (pendingLoads.get(path) === request) pendingLoads.delete(path);
+        });
+    }
+    return request;
 }
 
 const LOAD_TIMEOUT = 8000;
@@ -92,8 +105,8 @@ export function resetFailures(): void {
     failedLoads.clear();
 }
 
-export function getMissingPaths(font: FontId, color: ColorName, text: string): string[] {
-    return getTextCharPaths(font, color, text).filter(
+export function getMissingPaths(font: FontId, color: ColorName, text: string, usedPaths?: readonly string[]): string[] {
+    return (usedPaths ?? getTextCharPaths(font, color, text)).filter(
         (path) => !imgCache.has(path) && !failedLoads.has(path)
     );
 }
@@ -116,16 +129,24 @@ export function preloadIdle(fontId: FontId, color: ColorName, batch = 10): void 
         else setTimeout(callback, 32);
     };
 
-    const step = (): void => {
+    const step = async (): Promise<void> => {
         if (idleTarget.id !== target) {
             activeChains.delete(target);
             return;
         }
         let loaded = 0;
+        const batchLoads: Promise<unknown>[] = [];
         while (cursor < paths.length && loaded < batch) {
             const path = paths[cursor++];
-            if (path) loadImage(path);
+            if (path && !imgCache.has(path) && !failedLoads.has(path) && !pendingLoads.has(path)) {
+                batchLoads.push(loadImage(path));
+            }
             loaded++;
+        }
+        if (batchLoads.length > 0) await Promise.all(batchLoads);
+        if (idleTarget.id !== target) {
+            activeChains.delete(target);
+            return;
         }
         if (cursor < paths.length) idle(step);
         else activeChains.delete(target);
@@ -156,8 +177,8 @@ export function computeLayout(
         let lineHeight = 0;
         const charData: CharData[] = [];
 
-        for (const c of [...rawLine]) {
-            if (/\s/.test(c)) {
+        for (const c of rawLine) {
+            if (c === " " || /\s/.test(c)) {
                 charData.push({ space: true, width: SPACE_WIDTH, height: 0 });
                 lineWidth += SPACE_WIDTH;
                 continue;
@@ -202,14 +223,14 @@ export function getLayout(
     return layout;
 }
 
-function drawLayout(canvas: HTMLCanvasElement, layout: ComputedLayout, scale: number): void {
+function drawLayout(canvas: HTMLCanvasElement, layout: ComputedLayout, scale: number): boolean {
     const w = Math.max(1, layout.width);
     const h = Math.max(1, layout.height);
 
     canvas.width = w * scale;
     canvas.height = h * scale;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    if (!ctx) return false;
     ctx.imageSmoothingEnabled = false;
     if (scale !== 1) ctx.scale(scale, scale);
 
@@ -229,11 +250,13 @@ function drawLayout(canvas: HTMLCanvasElement, layout: ComputedLayout, scale: nu
         }
         if (i < layout.lines.length - 1) y += LINE_SPACING;
     }
+    return true;
 }
 
 export type RenderResult =
     | { error: "failed"; char: string }
     | { error: "empty" }
+    | { error: "canvas" }
     | { error: "too-large"; width: number; height: number }
     | { error?: undefined; width: number; height: number; warning: string; sample: PerfSample };
 
@@ -242,17 +265,19 @@ export interface RenderOptions {
     color: ColorName;
     text: string;
     scale: number;
+    loadTime?: number;
+    cacheHits?: number;
 }
 
-export function renderToCanvas(canvas: HTMLCanvasElement, { font, color, text, scale }: RenderOptions): RenderResult {
-    const token = perf.begin({ font, color, scale, chars: [...text].length });
+export function renderToCanvas(canvas: HTMLCanvasElement, { font, color, text, scale, loadTime = 0, cacheHits }: RenderOptions): RenderResult {
+    const token = perf.begin({ font, color, scale, chars: [...text].length }, loadTime);
 
     const lines = text.split("\n");
 
     let failedChar = "";
     outer: for (const line of lines) {
-        for (const c of [...line]) {
-            if (/\s/.test(c)) continue;
+        for (const c of line) {
+            if (c === " " || /\s/.test(c)) continue;
             const path = getCharPath(font, color, c);
             if (path && !imgCache.has(path) && failedLoads.has(path)) {
                 failedChar = c;
@@ -270,7 +295,8 @@ export function renderToCanvas(canvas: HTMLCanvasElement, { font, color, text, s
         perf.cancel(token);
         return { error: "failed", char: text[0] ?? "" };
     }
-    if (layout.width === 0) {
+    const hasGlyphs = layout.lines.some((line) => !line.empty && line.chars.some((c) => c.sprite));
+    if (!hasGlyphs) {
         perf.cancel(token);
         return { error: "empty" };
     }
@@ -284,7 +310,10 @@ export function renderToCanvas(canvas: HTMLCanvasElement, { font, color, text, s
         return { error: "too-large", width: finalW, height: finalH };
     }
 
-    drawLayout(canvas, layout, scale);
+    if (!drawLayout(canvas, layout, scale)) {
+        perf.cancel(token);
+        return { error: "canvas" };
+    }
 
     let warning = "";
     if (finalW > SAFE_LIMIT || finalH > SAFE_LIMIT) {
@@ -294,7 +323,7 @@ export function renderToCanvas(canvas: HTMLCanvasElement, { font, color, text, s
     const usedPaths = getTextCharPaths(font, color, text);
     const sample = perf.end(token, {
         sprites: usedPaths.length,
-        cacheHits: usedPaths.filter((p) => imgCache.has(p)).length,
+        cacheHits: cacheHits ?? usedPaths.filter((p) => imgCache.has(p)).length,
     })!;
     return { width: finalW, height: finalH, warning, sample };
 }
