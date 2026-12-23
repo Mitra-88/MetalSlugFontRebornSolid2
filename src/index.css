@@ -848,11 +848,17 @@ body {
     position: relative;
 }
 
+.m3-field-box {
+    position: relative;
+}
+
 .m3-field textarea {
+    display: block;
     width: 100%;
     min-height: 120px;
+    max-height: 62vh;
     padding: 26px 16px 12px;
-    resize: vertical;
+    resize: none;
     background: transparent;
     color: var(--m3-on-surface);
     border: 1px solid var(--m3-outline);
@@ -860,20 +866,8 @@ body {
     font-family: inherit;
     font-size: 1rem;
     line-height: 1.5rem;
+    overflow-y: auto;
     transition: border-color 150ms var(--ease-standard), box-shadow 150ms var(--ease-standard), background-color 150ms var(--ease-standard);
-}
-
-.m3-field textarea::-webkit-resizer {
-    appearance: none;
-    -webkit-appearance: none;
-    width: 28px;
-    height: 28px;
-    background:
-        linear-gradient(135deg, transparent 14px, var(--m3-outline-variant) 14px, var(--m3-outline-variant) 16px, transparent 16px),
-        linear-gradient(135deg, transparent 20px, var(--m3-outline-variant) 20px, var(--m3-outline-variant) 22px, transparent 22px);
-    background-repeat: no-repeat;
-    border-bottom-right-radius: 14px;
-    cursor: nwse-resize;
 }
 
 .m3-field textarea:hover {
@@ -894,6 +888,7 @@ body {
     display: block;
     margin-top: 4px;
     font-size: 0.72rem;
+    line-height: 1rem;
     color: var(--m3-on-surface-variant);
     font-variant-numeric: tabular-nums;
     pointer-events: none;
@@ -913,14 +908,61 @@ body {
     transition: transform 200ms var(--ease-emphasized), color 200ms var(--ease-standard), top 200ms var(--ease-emphasized);
 }
 
-.m3-field:focus-within label,
-.m3-field:not([data-empty="true"]) label {
+.m3-field:not([data-empty]) label,
+.m3-field textarea:focus ~ label {
     top: -9px;
     transform: scale(0.78);
 }
 
-.m3-field:focus-within label {
+.m3-field textarea:focus ~ label {
     color: var(--m3-primary);
+}
+
+.text-grip {
+    position: absolute;
+    right: 5px;
+    bottom: 5px;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+    color: var(--m3-on-surface-variant);
+    background: color-mix(in srgb, var(--m3-on-surface) 6%, transparent);
+    cursor: ns-resize;
+    touch-action: none;
+    transition: color 160ms var(--ease-standard), background-color 160ms var(--ease-standard), transform 160ms var(--ease-emphasized);
+}
+
+.text-grip::before {
+    content: "";
+    width: 18px;
+    height: 18px;
+    background: repeating-linear-gradient(135deg, currentColor 0 2px, transparent 2px 5px);
+    clip-path: polygon(100% 0, 100% 100%, 0 100%);
+    opacity: 0.8;
+    transition: opacity 160ms var(--ease-standard);
+}
+
+.text-grip:hover,
+.text-grip:focus-visible {
+    color: var(--m3-primary);
+    background: color-mix(in srgb, var(--m3-primary) 14%, transparent);
+}
+
+.text-grip:hover::before,
+.text-grip:focus-visible::before {
+    opacity: 1;
+}
+
+.text-grip:active {
+    transform: scale(0.94);
+}
+
+.text-grip:focus-visible {
+    outline: 3px solid var(--m3-primary);
+    outline-offset: 2px;
 }
 
 .card {

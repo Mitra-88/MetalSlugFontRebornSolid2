@@ -22,10 +22,11 @@ const SCALES: { value: number; label: string }[] = [
     { value: 3, label: "3×" },
     { value: 4, label: "4×" },
 ];
+const MIN_INPUT_HEIGHT = 120;
 
 interface SegmentedProps<T extends string | number> {
     label: string;
-    options: { value: T; label: string }[];
+    options: { value: T; label: string; ariaLabel?: string }[];
     value: T;
     onChange: (value: T) => void;
 }
@@ -59,6 +60,7 @@ function Segmented<T extends string | number>(props: SegmentedProps<T>): JSX.Ele
                         type="button"
                         role="radio"
                         aria-checked={o.value === props.value ? "true" : "false"}
+                        aria-label={o.ariaLabel}
                         tabindex={o.value === props.value ? 0 : -1}
                         class={{ "m3-seg-btn": true, selected: o.value === props.value }}
                         onClick={() => props.onChange(o.value)}
@@ -165,8 +167,10 @@ export default function Generator(): JSX.Element {
     const [skipped, setSkipped] = createSignal<string[]>([]);
     const [renderedText, setRenderedText] = createSignal("");
     const [downloadError, setDownloadError] = createSignal("");
+    const [inputHeight, setInputHeight] = createSignal(MIN_INPUT_HEIGHT);
 
     let canvas!: HTMLCanvasElement;
+    let textInput!: HTMLTextAreaElement;
     let genId = 0;
     let debounceId = 0;
     let lastVisualKey = "";
@@ -330,6 +334,51 @@ export default function Generator(): JSX.Element {
         preloadIdle(font(), color());
     });
 
+    const maxInputHeight = (): number => Math.max(MIN_INPUT_HEIGHT, Math.round(window.innerHeight * 0.62));
+
+    function setInputBoxHeight(next: number): void {
+        const height = Math.max(MIN_INPUT_HEIGHT, Math.min(maxInputHeight(), Math.round(next)));
+        if (textInput) textInput.style.height = `${height}px`;
+        setInputHeight(height);
+    }
+
+    function startResize(e: PointerEvent): void {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        const grip = e.currentTarget as HTMLElement;
+        const startY = e.clientY;
+        const startHeight = textInput.getBoundingClientRect().height;
+        grip.focus({ preventScroll: true });
+        try {
+            grip.setPointerCapture(e.pointerId);
+        } catch {}
+        e.preventDefault();
+        const move = (ev: PointerEvent): void => {
+            if (ev.pointerId !== e.pointerId) return;
+            setInputBoxHeight(startHeight + ev.clientY - startY);
+        };
+        const stop = (ev: PointerEvent): void => {
+            if (ev.pointerId !== e.pointerId) return;
+            grip.removeEventListener("pointermove", move);
+            grip.removeEventListener("pointerup", stop);
+            grip.removeEventListener("pointercancel", stop);
+            try {
+                grip.releasePointerCapture(e.pointerId);
+            } catch {}
+        };
+        grip.addEventListener("pointermove", move);
+        grip.addEventListener("pointerup", stop);
+        grip.addEventListener("pointercancel", stop);
+    }
+
+    function resizeWithKeys(e: KeyboardEvent): void {
+        if (e.key !== "ArrowUp" && e.key !== "ArrowDown" && e.key !== "Home" && e.key !== "End") return;
+        e.preventDefault();
+        const step = e.shiftKey ? 64 : 24;
+        if (e.key === "Home") setInputBoxHeight(MIN_INPUT_HEIGHT);
+        else if (e.key === "End") setInputBoxHeight(maxInputHeight());
+        else setInputBoxHeight(textInput.getBoundingClientRect().height + (e.key === "ArrowDown" ? step : -step));
+    }
+
     function download(): void {
         const source = renderedText();
         if (!source || source !== text()) return;
@@ -392,31 +441,47 @@ export default function Generator(): JSX.Element {
                 <section class="rise-in card p-5 sm:p-6">
                     <h1 class="text-headline-s">Pixel text</h1>
                     <p class="mt-1 text-body-m text-on-surface-variant">
-                        Type anything and watch it render live with the classic Metal Slug arcade sprites.
+                        Type text and see it rendered with the classic Metal Slug arcade sprites.
                     </p>
 
                     <div class="mt-5 flex flex-col gap-5">
                         <div class="m3-field" data-empty={text() === ""}>
-                            <textarea
-                                id="text-input"
-                                placeholder=" "
-                                required
-                                onInput={onTextInput}
-                                onCompositionStart={() => (composing = true)}
-                                onCompositionEnd={(e) => {
-                                    composing = false;
-                                    onTextInput(e);
-                                }}
-                            />
-                            <label for="text-input">Your text</label>
-                            <span class="char-count">{text().length} characters</span>
+                            <div class="m3-field-box">
+                                <textarea
+                                    id="text-input"
+                                    ref={textInput}
+                                    placeholder=" "
+                                    required
+                                    onInput={onTextInput}
+                                    onCompositionStart={() => (composing = true)}
+                                    onCompositionEnd={(e) => {
+                                        composing = false;
+                                        onTextInput(e);
+                                    }}
+                                />
+                                <span
+                                    class="text-grip"
+                                    role="separator"
+                                    aria-orientation="horizontal"
+                                    aria-label="Resize text box"
+                                    aria-valuemin={MIN_INPUT_HEIGHT}
+                                    aria-valuemax={maxInputHeight()}
+                                    aria-valuenow={inputHeight()}
+                                    title="Drag to resize"
+                                    tabindex="0"
+                                    onPointerDown={startResize}
+                                    onKeyDown={resizeWithKeys}
+                                />
+                                <label for="text-input">Your text</label>
+                            </div>
+                            <span class="char-count">{text().length} {text().length === 1 ? "character" : "characters"}</span>
                         </div>
 
                         <div>
-                            <FieldLabel>Font variant</FieldLabel>
+                            <FieldLabel>Font</FieldLabel>
                             <Segmented
-                                label="Font variant"
-                                options={FONTS.map((n) => ({ value: n, label: `Font ${n}` }))}
+                                label="Font"
+                                options={FONTS.map((n) => ({ value: n, label: n, ariaLabel: `Font ${n}` }))}
                                 value={font()}
                                 onChange={onFontChange}
                             />
@@ -428,8 +493,8 @@ export default function Generator(): JSX.Element {
                         </div>
 
                         <div>
-                            <FieldLabel>Output scale</FieldLabel>
-                            <Segmented label="Output scale" options={SCALES} value={scale()} onChange={onScaleChange} />
+                            <FieldLabel>Scale</FieldLabel>
+                            <Segmented label="Scale" options={SCALES} value={scale()} onChange={onScaleChange} />
                         </div>
                     </div>
                 </section>
