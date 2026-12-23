@@ -26,7 +26,7 @@ export default function Examples(): JSX.Element {
             <header class="rise-in mb-6 max-w-2xl">
                 <h1 class="text-display-s">Examples</h1>
                 <p class="mt-2 text-body-l text-on-surface-variant">
-                    Every font variant in its available colors, straight from the sprite sheets.
+                    Each font in every color it supports.
                 </p>
             </header>
 

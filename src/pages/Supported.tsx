@@ -17,7 +17,7 @@ interface SupportRow {
 function supportRows(fontId: FontId): SupportRow[] {
     const s = FONT_SUPPORT[fontId];
     return [
-        { label: "Letters", value: s.lowerCase ? "Lowercase and Uppercase" : "Uppercase only" },
+        { label: "Letters", value: s.lowerCase ? "Lowercase and uppercase" : "Uppercase only" },
         { label: "Numbers", value: `${s.numbers[0]} to ${s.numbers[s.numbers.length - 1]}` },
         { label: "Symbols", value: s.symbols.join("  ") },
         { label: "Colors", colors: s.colors },
@@ -39,7 +39,7 @@ export default function Supported(): JSX.Element {
             <header class="rise-in mb-6 max-w-2xl">
                 <h1 class="text-display-s">Character support</h1>
                 <p class="mt-2 text-body-l text-on-surface-variant">
-                    What every font variant can draw, per color. Anything outside these sets is skipped automatically while the rest still renders.
+                    What each font can draw, and in which colors. Anything missing is skipped while the rest of your text still renders.
                 </p>
             </header>
 
@@ -92,7 +92,7 @@ export default function Supported(): JSX.Element {
                 <section class="rise-in rounded-card bg-error-container p-4 text-on-error-container sm:col-span-2 sm:p-5">
                     <h2 class="text-title-m">Unsupported characters</h2>
                     <p class="mt-2 text-body-m">
-                        {UNUSED} have sprites but are unused, so they are skipped. {NO_SPRITES} have no sprites in any font. Anything a font does not list is skipped automatically while the rest of your text still renders.
+                        These characters have sprites but aren't used: {UNUSED}. {NO_SPRITES} have no sprites in any font. Anything not listed above is skipped while the rest of your text still renders.
                     </p>
                 </section>
             </div>

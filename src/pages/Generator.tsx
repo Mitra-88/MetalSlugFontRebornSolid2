@@ -242,13 +242,13 @@ export default function Generator(): JSX.Element {
         if (id !== genId) return;
 
         if (res.error === "failed") {
-            fail(`The character '${res.char}' failed to load, so it cannot be drawn. `, true, "failed");
+            fail(`Couldn't load the sprite for '${res.char}'. `, true, "failed");
         } else if (res.error === "empty") {
-            fail("None of these characters can be drawn with this font. ", true, "empty");
+            fail("This font can't draw any of those characters. ", true, "empty");
         } else if (res.error === "canvas") {
-            fail("This browser could not create a 2D canvas for the preview. ", false, "");
+            fail("Couldn't create the preview canvas in this browser.", false, "");
         } else if (res.error === "too-large") {
-            fail(`Output ${res.width}×${res.height}px exceeds the absolute browser limit of ${HARD_LIMIT}px. Please reduce text length or scale.`, false, "too-large");
+            fail(`That image would be ${res.width}×${res.height}px, over the ${HARD_LIMIT}px limit. Use shorter text or a smaller scale.`, false, "too-large");
         } else {
             setErrorKind("");
             setImgMeta(`${res.width} × ${res.height} px`);
@@ -395,7 +395,7 @@ export default function Generator(): JSX.Element {
         canvas.toBlob((blob) => {
             if (id !== genId) return;
             if (!blob) {
-                setDownloadError("Download failed. The image might be too large for the browser to process. Try reducing the scale.");
+                setDownloadError("Couldn't save the PNG. Try a smaller scale.");
                 return;
             }
             setDownloadError("");
@@ -532,7 +532,7 @@ export default function Generator(): JSX.Element {
                         <div class={["stage-overlay absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-surface-lowest/85 text-on-surface-variant", { visible: status() === "loading" }]}>
                             <div class="m3-progress" />
                             <p class="text-body-m">
-                                Fetching {loadingCount()} sprite{loadingCount() === 1 ? "" : "s"}
+                                Loading {loadingCount()} sprite{loadingCount() === 1 ? "" : "s"}
                             </p>
                         </div>
                         <div class={["stage-overlay absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 text-center text-on-surface-variant", { visible: status() === "idle" }]}>
@@ -542,7 +542,7 @@ export default function Generator(): JSX.Element {
                             <p class="text-body-m">
                                 Nothing here yet
                                 <br />
-                                <span class="text-body-s">Type on the left and the preview paints itself.</span>
+                                <span class="text-body-s">Start typing to see a preview.</span>
                             </p>
                         </div>
                         <div class={["stage-overlay absolute inset-0 z-20 flex items-center justify-center bg-surface-lowest/85 p-4", { visible: status() === "error" }]}>
@@ -576,11 +576,11 @@ export default function Generator(): JSX.Element {
                         <p class="rise-in mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-secondary-container px-3 py-2 text-body-s text-on-secondary-container">
                             <Info size={14} class="shrink-0" />
                             <span>
-                                Skipped {skipped().length} unsupported {skipped().length === 1 ? "character" : "characters"}:
+                                This font can't draw {skipped().length} {skipped().length === 1 ? "character" : "characters"}:
                                 <span class="mono font-semibold"> {skipped().map(skipLabel).join("  ")}</span>
                             </span>
                             <a href="./supported.html" class="ml-auto font-semibold underline underline-offset-2">
-                                See what is supported
+                                See supported characters
                             </a>
                         </p>
                     </Show>
@@ -690,7 +690,7 @@ export default function Generator(): JSX.Element {
                             </table>
                         </div>
                         <p class="mt-2 text-body-s leading-relaxed text-on-surface-variant">
-                            Times are in ms. Load is sprite loading, layout is arranging characters, draw is painting the canvas. Each row is one render, newest at the bottom. The p95 row is the slow end of the last {perfStats()!.count} runs, so 19 out of 20 runs are this fast or faster. Sprites load once and stay cached, so later runs save load time.
+                            Times are in ms. Load fetches sprites, layout arranges characters, draw paints the canvas. Each row is one render, newest at the bottom. p95 is the slow end of the last {perfStats()!.count} runs, so 19 out of 20 runs are that fast or faster. Cached sprites save load time on later runs.
                         </p>
                     </Show>
 

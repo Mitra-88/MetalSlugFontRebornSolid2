@@ -317,7 +317,7 @@ export function renderToCanvas(canvas: HTMLCanvasElement, { font, color, text, s
 
     let warning = "";
     if (finalW > SAFE_LIMIT || finalH > SAFE_LIMIT) {
-        warning = `Warning: Large image (${finalW}×${finalH}px). Rendering may lag or crash on lower-end devices.`;
+        warning = `Large image (${finalW}×${finalH}px). It may be slow or crash on lower-end devices.`;
     }
 
     const usedPaths = getTextCharPaths(font, color, text);

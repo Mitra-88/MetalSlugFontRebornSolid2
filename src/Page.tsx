@@ -402,11 +402,11 @@ export function Page(props: { back?: boolean | undefined; actions?: JSX.Element 
                     </div>
                 </Show>
                 <p class="mt-3 text-center text-body-s text-on-surface-variant">
-                    Fan-made tool for the Metal Slug font sprites. Not affiliated with or endorsed by SNK. Metal Slug and its assets belong to SNK Corporation.
+                    Fan-made tool for the Metal Slug sprite fonts. Not affiliated with or endorsed by SNK. Metal Slug and its assets belong to SNK Corporation.
                 </p>
                 <p class="mt-2 text-center text-body-s text-on-surface-variant">
-                    No cookies, no analytics, no uploads. Everything runs in your browser.{" "}
-                    <a href="./license.html#privacy" class="font-medium underline underline-offset-2">Privacy details</a>
+                    Your text stays in your browser.{" "}
+                    <a href="./license.html#privacy" class="font-medium underline underline-offset-2">Privacy</a>
                 </p>
             </footer>
             <BottomNav />

@@ -4,9 +4,9 @@
     "display": "standalone",
     "scope": "./",
     "start_url": "./",
-    "name": "MetalSlugFontReborn",
-    "short_name": "MetalSlugFontReborn",
-    "description": "A tool for creating images with the Metal Slug font.",
+    "name": "Metal Slug Font Reborn",
+    "short_name": "Metal Slug Font",
+    "description": "Turn your text into a Metal Slug style PNG in the browser.",
     "icons": [
         {
             "src": "./assets/icons/128.png",
